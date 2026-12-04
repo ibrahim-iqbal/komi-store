@@ -1,6 +1,7 @@
 package zed.rainxch.core.presentation.components
 
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.Log
 import androidx.compose.foundation.Image
@@ -13,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
 
 private const val TAG = "InstalledAppIcon"
+private const val MAX_ICON_PX = 512
 
 @Composable
 actual fun InstalledAppIcon(
@@ -47,8 +49,7 @@ internal fun resolveInstalledIcon(
     try {
         packageManager
             .getApplicationIcon(packageName)
-            .toBitmap()
-            .asImageBitmap()
+            .toIconBitmap()
     } catch (t: Throwable) {
         Log.w(TAG, "failed to load installed icon for $packageName", t)
         null
@@ -65,12 +66,18 @@ private fun resolveApkIcon(
         appInfo.publicSourceDir = apkFilePath
         appInfo
             .loadIcon(packageManager)
-            ?.toBitmap()
-            ?.asImageBitmap()
+            ?.toIconBitmap()
     } catch (t: Throwable) {
         Log.w(TAG, "failed to load icon from APK at $apkFilePath", t)
         null
     }
+
+// Some apps ship huge launcher icons, and drawing a bitmap over about 100 MB crashes the Canvas.
+private fun Drawable.toIconBitmap(): ImageBitmap =
+    toBitmap(
+        width = intrinsicWidth.coerceAtMost(MAX_ICON_PX),
+        height = intrinsicHeight.coerceAtMost(MAX_ICON_PX),
+    ).asImageBitmap()
 
 private fun getPackageArchiveInfoCompat(
     packageManager: PackageManager,
